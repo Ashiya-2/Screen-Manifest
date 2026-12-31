@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<style>
+  body { font: 13px/1.4 system-ui, sans-serif; width: 300px; margin: 0; padding: 12px; color: #222; }
+  h1 { font-size: 15px; margin: 0 0 8px; }
+  #status { background: #f3f3f3; border-radius: 6px; padding: 8px; margin-bottom: 10px; }
+  #status.rec { background: #fdecea; }
+  label { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 6px 0; }
+  input[type=number] { width: 64px; }
+  select { max-width: 150px; }
+  .row { display: flex; gap: 8px; margin-top: 10px; }
+  button { flex: 1; padding: 7px; border: 0; border-radius: 6px; cursor: pointer; font: inherit; }
+  #toggle { background: #1565c0; color: #fff; }
+  #toggle.rec { background: #c62828; }
+  #export { background: #e0e0e0; }
+  button:disabled { opacity: .5; cursor: default; }
+  small { color: #666; display: block; margin-top: 8px; }
+</style>
+</head>
+<body>
+  <h1>Screen Log PDF</h1>
+  <div id="status">…</div>
+
+  <label>Xuất PDF mỗi (phút) <input id="intervalMin" type="number" min="1" max="240" step="1"></label>
+  <label>Phạm vi
+    <select id="scope">
+      <option value="tab">Chỉ tab này</option>
+      <option value="any">Tab nào đang xem cũng chụp</option>
+    </select>
+  </label>
+  <label>Độ nhạy
+    <select id="sensitivity">
+      <option value="high">Cao (đổi rất nhỏ cũng chụp)</option>
+      <option value="medium">Vừa</option>
+      <option value="low">Thấp (chỉ đổi lớn)</option>
+    </select>
+  </label>
+  <label>Cách nhau tối thiểu (giây) <input id="minGapSec" type="number" min="1" max="60" step="1"></label>
+  <label>Chất lượng JPEG (%) <input id="quality" type="number" min="30" max="100" step="5"></label>
+  <label>Quét định kỳ (video, canvas) <input id="poll" type="checkbox"></label>
+
+  <div class="row">
+    <button id="toggle">Bắt đầu</button>
+    <button id="export">Xuất PDF ngay</button>
+  </div>
+  <small>File lưu vào thư mục Tải xuống/ScreenLog. Cài đặt bị khoá trong lúc đang ghi.</small>
+  <script src="popup.js"></script>
+</body>
+</html>
