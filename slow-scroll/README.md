@@ -1,35 +1,35 @@
 # Slow Scroll
 
-Extension Chrome/Edge (Manifest V3): tự cuộn trang chậm rãi, mỗi nhịp 3-4 giây, cho đến khi bạn click chuột.
-Không thu thập hay gửi dữ liệu đi đâu.
+A Chrome/Edge extension (Manifest V3) that slowly scrolls the page by itself, 3-4 seconds per step, until your next mouse click.
+It collects nothing and sends nothing anywhere.
 
-## Cài đặt
-1. Mở `chrome://extensions` (hoặc `edge://extensions`), bật **Developer mode**.
-2. Bấm **Load unpacked** và chọn thư mục `slow-scroll`.
+## Install
+1. Open `chrome://extensions` (or `edge://extensions`) and turn on **Developer mode**.
+2. Click **Load unpacked** and choose the `slow-scroll` folder.
 
-## Dùng
-- **Bắt đầu:** bấm icon mũi tên xanh trên thanh công cụ, hoặc nhấn `Alt+Shift+S`. Icon hiện chữ "ON" khi đang cuộn.
-- **Dừng:** click chuột bất kỳ đâu trên trang (click vẫn có tác dụng bình thường), hoặc bấm icon lần nữa.
-- Tự dừng khi tới cuối trang.
+## Use
+- **Start:** click the green arrow icon in the toolbar, or press `Alt+Shift+S`. The icon shows "ON" while scrolling.
+- **Stop:** click anywhere on the page (the click still works normally), or click the icon again.
+- It stops by itself at the end of the page.
 
-## Chỉnh tốc độ
-Sửa ba hằng số ở đầu `scroller.js`, rồi bấm nút reload của extension:
+## Adjust the speed
+Edit the three constants at the top of `scroller.js`, then press the extension's reload button:
 
-| Hằng số | Mặc định | Ý nghĩa |
+| Constant | Default | Meaning |
 |---|---|---|
-| `STEP_SECONDS` | 3.5 | Mỗi nhịp cuộn kéo dài bao nhiêu giây |
-| `STEP_SCREEN` | 0.5 | Mỗi nhịp cuộn bao nhiêu phần chiều cao vùng đọc |
-| `PAUSE_SECONDS` | 0.3 | Nghỉ giữa hai nhịp |
+| `STEP_SECONDS` | 3.5 | How many seconds one scroll step lasts |
+| `STEP_SCREEN` | 0.5 | Fraction of the reading area's height scrolled per step |
+| `PAUSE_SECONDS` | 0.3 | Pause between two steps |
 
-## Cách hoạt động
-- `background.js`: khi bấm icon, chèn `scroller.js` vào mọi khung (kể cả iframe) của tab hiện tại và bật/tắt cuộn.
-- `scroller.js`: tìm vùng cuộn được lớn nhất đang hiện trên màn hình (cả trang, hoặc khung đọc tài liệu bên trong trang) và cuộn nó. Hết vùng này thì thử vùng kế tiếp, không còn thì dừng.
+## How it works
+- `background.js`: when the icon is clicked, injects `scroller.js` into every frame (iframes included) of the current tab and toggles scrolling.
+- `scroller.js`: finds the largest scrollable area on screen (the whole page, or a document reading pane inside it) and scrolls it. When that area is done it tries the next one, and stops when there is none.
 
-## Giới hạn
-- Không chạy trên `chrome://`, `edge://`, cửa hàng extension.
-- Trình duyệt tạm ngưng cuộn khi chuyển sang tab khác.
-- Trình xem tài liệu tự vẽ (không dùng thanh cuộn thật của trình duyệt) thì không cuộn được.
-- Cần quyền truy cập mọi trang web để vào được iframe khác tên miền.
+## Limits
+- Does not run on `chrome://`, `edge://` or extension store pages.
+- The browser pauses scrolling while you are on another tab.
+- Document viewers that draw their own pages without a real browser scrollbar cannot be scrolled.
+- Needs access to all websites so it can reach iframes on other domains.
 
-## Kết hợp với Screen Log PDF
-Xem mục "Kết hợp với Slow Scroll" trong [README ở thư mục gốc](../README.md).
+## Want to save a page as a PDF?
+Use [Screen Log PDF in the root folder](../README.md): since 2.0 it scrolls to the end of the page and exports a PDF by itself, with no need for Slow Scroll.

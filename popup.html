@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="vi">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <style>
-  body { font: 13px/1.4 system-ui, sans-serif; width: 300px; margin: 0; padding: 12px; color: #222; }
+  body { font: 13px/1.4 system-ui, sans-serif; width: 320px; margin: 0; padding: 12px; color: #222; }
   h1 { font-size: 15px; margin: 0 0 8px; }
   #status { background: #f3f3f3; border-radius: 6px; padding: 8px; margin-bottom: 10px; }
   #status.rec { background: #fdecea; }
@@ -16,6 +16,7 @@
   #toggle.rec { background: #c62828; }
   #export { background: #e0e0e0; }
   button:disabled { opacity: .5; cursor: default; }
+  hr { border: 0; border-top: 1px solid #ddd; margin: 8px 0; }
   small { color: #666; display: block; margin-top: 8px; }
 </style>
 </head>
@@ -23,29 +24,34 @@
   <h1>Screen Log PDF</h1>
   <div id="status">…</div>
 
-  <label>Xuất PDF mỗi (phút) <input id="intervalMin" type="number" min="1" max="240" step="1"></label>
-  <label>Phạm vi
+  <label>Auto-scroll to the end, then export PDF <input id="autoScroll" type="checkbox"></label>
+  <label>Scroll step (seconds) <input id="stepSec" type="number" min="1" max="10" step="0.5"></label>
+  <label>Scroll step (% of screen) <input id="stepPct" type="number" min="10" max="100" step="5"></label>
+  <hr>
+  <label>Export PDF every (minutes) <input id="intervalMin" type="number" min="1" max="240" step="1"></label>
+  <label>Scope
     <select id="scope">
-      <option value="tab">Chỉ tab này</option>
-      <option value="any">Tab nào đang xem cũng chụp</option>
+      <option value="tab">This tab only</option>
+      <option value="any">Whichever tab is in view</option>
     </select>
   </label>
-  <label>Độ nhạy
+  <label>Sensitivity
     <select id="sensitivity">
-      <option value="high">Cao (đổi rất nhỏ cũng chụp)</option>
-      <option value="medium">Vừa</option>
-      <option value="low">Thấp (chỉ đổi lớn)</option>
+      <option value="high">High (tiny changes too)</option>
+      <option value="medium">Medium</option>
+      <option value="low">Low (big changes only)</option>
     </select>
   </label>
-  <label>Cách nhau tối thiểu (giây) <input id="minGapSec" type="number" min="1" max="60" step="1"></label>
-  <label>Chất lượng JPEG (%) <input id="quality" type="number" min="30" max="100" step="5"></label>
-  <label>Quét định kỳ (video, canvas) <input id="poll" type="checkbox"></label>
+  <label>Minimum gap (seconds) <input id="minGapSec" type="number" min="1" max="60" step="1"></label>
+  <label>JPEG quality (%) <input id="quality" type="number" min="30" max="100" step="5"></label>
+  <label>Periodic check (video, canvas) <input id="poll" type="checkbox"></label>
 
   <div class="row">
-    <button id="toggle">Bắt đầu</button>
-    <button id="export">Xuất PDF ngay</button>
+    <button id="toggle">Start</button>
+    <button id="export">Export PDF now</button>
   </div>
-  <small>File lưu vào thư mục Tải xuống/ScreenLog. Cài đặt bị khoá trong lúc đang ghi.</small>
+  <small>Files are saved to Downloads/ScreenLog. Settings are locked while recording.<br>
+  With auto-scroll on: only this tab is recorded and one PDF is exported when scrolling ends (interval and scope are ignored).</small>
   <script src="popup.js"></script>
 </body>
 </html>

@@ -1,9 +1,13 @@
 const $ = (id) => document.getElementById(id);
-const FIELDS = ['intervalMin', 'scope', 'sensitivity', 'minGapSec', 'quality', 'poll'];
+const FIELDS = ['autoScroll', 'stepSec', 'stepPct', 'intervalMin', 'scope', 'sensitivity', 'minGapSec', 'quality', 'poll'];
+const CHECKS = ['autoScroll', 'poll'];
 const call = (type, extra) => chrome.runtime.sendMessage({ type, ...extra });
 let loaded = false;
 
 const readSettings = () => ({
+  autoScroll: $('autoScroll').checked,
+  stepSec: Math.min(10, Math.max(1, Number($('stepSec').value) || 3.5)),
+  stepPct: Math.min(100, Math.max(10, Number($('stepPct').value) || 50)),
   intervalMin: Math.min(240, Math.max(1, Number($('intervalMin').value) || 5)),
   scope: $('scope').value,
   sensitivity: $('sensitivity').value,
@@ -17,21 +21,21 @@ async function refresh() {
   if (!st?.state) return;
   if (!loaded) {
     for (const f of FIELDS) {
-      if (f === 'poll') $(f).checked = st.settings[f]; else $(f).value = st.settings[f];
+      if (CHECKS.includes(f)) $(f).checked = st.settings[f]; else $(f).value = st.settings[f];
     }
     loaded = true;
   }
   const rec = st.state.recording;
   for (const f of FIELDS) $(f).disabled = rec;
-  $('toggle').textContent = rec ? 'Dừng & xuất PDF' : 'Bắt đầu';
+  $('toggle').textContent = rec ? 'Stop & export PDF' : 'Start';
   $('toggle').classList.toggle('rec', rec);
   $('status').classList.toggle('rec', rec);
   $('export').disabled = !st.count;
-  let text = rec ? '● Đang ghi' : 'Đang tắt';
-  text += ` — ${st.count} ảnh chờ xuất`;
+  let text = rec ? (st.settings.autoScroll ? '● Scrolling and capturing' : '● Recording') : 'Off';
+  text += ` — ${st.count} ${st.count === 1 ? 'capture' : 'captures'} waiting`;
   if (rec && st.nextExportAt) {
     const sec = Math.max(0, Math.round((st.nextExportAt - Date.now()) / 1000));
-    text += `\nPDF kế tiếp sau ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+    text += `\nNext PDF in ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
   }
   $('status').innerText = text;
 }

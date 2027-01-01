@@ -1,13 +1,38 @@
 {
   "manifest_version": 3,
   "name": "Screen Log PDF",
-  "version": "0.1.0",
-  "description": "Tự chụp tab mỗi khi nội dung thay đổi và định kỳ xuất các ảnh chụp thành một file PDF. Mọi dữ liệu nằm trong trình duyệt.",
-  "permissions": ["tabs", "storage", "unlimitedStorage", "alarms", "downloads", "offscreen", "scripting"],
-  "host_permissions": ["<all_urls>"],
-  "background": { "service_worker": "background.js", "type": "module" },
-  "action": { "default_title": "Screen Log PDF", "default_popup": "popup.html" },
+  "version": "2.0.0",
+  "description": "Auto-scrolls a page to the end, captures each screen and exports one PDF; or captures the tab whenever its content changes. All data stays in the browser.",
+  "permissions": [
+    "tabs",
+    "storage",
+    "unlimitedStorage",
+    "alarms",
+    "downloads",
+    "offscreen",
+    "scripting"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Screen Log PDF",
+    "default_popup": "popup.html"
+  },
   "content_scripts": [
-    { "matches": ["<all_urls>"], "js": ["content.js"], "run_at": "document_idle" }
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": true
+    }
   ]
 }

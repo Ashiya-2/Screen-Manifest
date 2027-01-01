@@ -1,5 +1,5 @@
-// Bấm icon (hoặc Alt+Shift+S): bật/tắt tự cuộn trong tab hiện tại,
-// kể cả trong các khung (iframe) nằm bên trong trang.
+// Click the icon (or Alt+Shift+S): toggle auto-scroll in the current tab,
+// including inside frames (iframes) in the page.
 
 const run = (tabId, func) =>
   chrome.scripting.executeScript({ target: { tabId, allFrames: true }, func });
@@ -29,12 +29,12 @@ chrome.action.onClicked.addListener(async (tab) => {
         chrome.action.setBadgeBackgroundColor({ color: "#2e7d32", tabId: tab.id });
         chrome.action.setBadgeText({ text: "ON", tabId: tab.id });
       } else {
-        await stopAll(tab.id); // không tìm thấy vùng nào cuộn được
+        await stopAll(tab.id); // nothing scrollable found
       }
     }
   } catch (e) {
-    // Các trang như chrome://, edge://, Web Store không cho phép chèn script.
-    console.warn("Slow Scroll: không chạy được trên trang này.", e);
+    // Pages such as chrome://, edge:// and the Web Store do not allow script injection.
+    console.warn("Slow Scroll: cannot run on this page.", e);
   }
 });
 
@@ -43,7 +43,7 @@ chrome.runtime.onMessage.addListener(async (msg, sender) => {
   if (!tabId) return;
   try {
     if (msg?.type === "slow-scroll-click") {
-      await stopAll(tabId); // click ở bất kỳ khung nào -> dừng mọi khung
+      await stopAll(tabId); // a click in any frame -> stop every frame
     } else if (msg?.type === "slow-scroll-ended") {
       if (!(await anyScrolling(tabId))) await stopAll(tabId);
     }

@@ -1,65 +1,52 @@
 # Screen Log PDF
 
-Extension Chrome/Edge (Manifest V3): tự chụp tab mỗi khi nội dung thay đổi, định kỳ ghép các ảnh thành một file PDF.
-Mọi dữ liệu nằm trong trình duyệt, không gửi đi đâu.
+A Chrome/Edge extension (Manifest V3) that saves the content of a tab as a PDF file. It works in two ways:
 
-## Cài đặt
-1. Giải nén thư mục `screen-log-pdf`.
-2. Mở `chrome://extensions` (hoặc `edge://extensions`), bật **Developer mode**.
-3. Bấm **Load unpacked** và chọn thư mục vừa giải nén.
+- **Auto-scroll (default):** press Start; the extension captures the screen, slowly scrolls to the end of the page by itself, then exports one PDF.
+- **Watch:** with auto-scroll off, the extension captures the tab whenever its content changes and exports a PDF on a timer.
 
-## Dùng
-1. Mở tab cần theo dõi, bấm biểu tượng extension.
-2. Chọn chu kỳ xuất PDF (phút) và các tuỳ chọn khác, bấm **Bắt đầu**.
-3. PDF tự lưu vào `Tải xuống/ScreenLog/`. Bấm **Dừng & xuất PDF** để kết thúc và xuất phần còn lại.
+All data stays in the browser. Nothing is sent anywhere.
 
-## Cách hoạt động
-- `content.js`: theo dõi DOM, cuộn trang, đổi kích thước; có thêm quét định kỳ cho video/canvas.
-- `background.js`: chụp tab, so ảnh mới với ảnh trước trên lưới 64x64, chỉ lưu khi khác đủ nhiều; hẹn giờ xuất bằng `chrome.alarms`.
-- `offscreen.js` + `pdf.js`: ghép JPEG thành PDF (mỗi ảnh một trang, kèm thời gian và URL), không dùng thư viện ngoài.
-- Ảnh chờ xuất nằm trong IndexedDB và chỉ bị xoá sau khi PDF tải xong.
+See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
 
-## Giới hạn
-- Chỉ chụp phần đang hiển thị của tab trình duyệt, không chụp toàn màn hình hay ứng dụng khác.
-- Tab phải đang được hiển thị; tab nền hoặc cửa sổ thu nhỏ không chụp được.
-- Không chụp được các trang `chrome://`, `edge://`, cửa hàng extension.
-- Quá 300 ảnh thì xuất PDF sớm để file không quá lớn.
+## Install
+1. Download this repository (or unzip the `screen-log-pdf` folder).
+2. Open `chrome://extensions` (or `edge://extensions`) and turn on **Developer mode**.
+3. Click **Load unpacked** and choose the repository's root folder (the one with `manifest.json`).
 
-## Kết hợp với Slow Scroll
-Thư mục [`slow-scroll/`](slow-scroll/) là một extension riêng: tự cuộn trang chậm rãi cho đến khi bạn click chuột.
-Dùng chung, Slow Scroll lo việc cuộn còn Screen Log PDF lo việc chụp, nên cả một trang dài tự thành PDF mà không cần ngồi cuộn tay.
+## Use: auto-scroll to the end, then export
+1. Open the page you want to save and scroll to the top.
+2. Click the extension icon, keep **Auto-scroll to the end, then export PDF** ticked, and press **Start**.
+3. Leave that tab visible. The extension captures, scrolls one step, captures again, and so on to the end.
+4. When nothing scrolls any more, it waits 3 seconds; if the page loads nothing new, it stops and saves the PDF to `Downloads/ScreenLog/`.
 
-### Cài
-Hai extension cài riêng, mỗi cái một lần **Load unpacked**: thư mục gốc cho Screen Log PDF, thư mục `slow-scroll` cho Slow Scroll.
+Default speed: each step takes 3.5 seconds, scrolls half a screen, then pauses 0.3 seconds. Consecutive captures overlap by half, so no line is missed.
+For a shorter PDF, raise **Scroll step (% of screen)**, for example to 80.
 
-### Các bước
-1. Mở trang cần lưu, kéo về đầu trang.
-2. Bấm icon Screen Log PDF, chọn phạm vi **Chỉ tab này**, bấm **Bắt đầu**.
-3. Nhấn `Alt+Shift+S` (hoặc bấm icon Slow Scroll) để bắt đầu cuộn.
-4. Để yên tab đó ở trạng thái đang hiển thị. Chuyển tab hay thu nhỏ cửa sổ thì cả cuộn lẫn chụp đều ngưng.
-5. Slow Scroll tự dừng ở cuối trang (hoặc click chuột vào trang để dừng sớm). Sau đó mở Screen Log PDF, bấm **Dừng & xuất PDF**.
+To stop early, open the popup and press **Stop & export PDF**. If you switch to another tab, the extension pauses and carries on when you come back.
 
-Thao tác trong cửa sổ popup của Screen Log PDF không tính là click vào trang, nên không làm Slow Scroll dừng.
+## Use: watch for changes
+1. Untick **Auto-scroll to the end, then export PDF**.
+2. Set the export interval (minutes) and the other options, then press **Start**.
+3. PDFs are saved on the interval. Press **Stop & export PDF** to finish and export what is left.
 
-### Nên chỉnh Slow Scroll khi dùng chung
-Screen Log PDF chờ trang đứng yên 0,7 giây rồi mới chụp; nếu trang đổi liên tục thì vẫn chụp sau 4 giây.
-Với mặc định của Slow Scroll (nghỉ 0,3 giây), trang không kịp "yên", nên ảnh được chụp giữa lúc đang cuộn và các trang PDF chồng lên nhau khoảng một nửa. Vẫn đủ nội dung, nhưng PDF dài gấp đôi.
+## How it works
+- `content.js` runs in the page and in large enough iframes (document viewers).
+  - Auto-scroll: finds the largest scrollable area on screen (the whole page, or a reading pane inside it), scrolls it step by step, and waits for each capture to finish before scrolling on.
+  - Watch: observes the DOM, scrolling and resizing, plus a periodic check for video/canvas.
+- `background.js` captures the tab, compares each new image with the previous one on a 64x64 grid and keeps it only if it differs enough; it exports the PDF when every frame has finished scrolling (auto-scroll) or on `chrome.alarms` (watch).
+- `offscreen.js` + `pdf.js` build the PDF from the JPEGs (one image per page, with time and URL), without external libraries.
+- Captures waiting for export live in IndexedDB and are deleted only after the PDF has finished downloading.
 
-Để mỗi nhịp cuộn cho ra đúng một ảnh chụp lúc trang đứng yên, sửa đầu file `slow-scroll/scroller.js`:
+## Limits
+- Only the visible part of the browser tab is captured, not the whole screen or other applications.
+- The tab must be visible; background tabs and minimised windows cannot be captured.
+- `chrome://`, `edge://` and extension store pages cannot be captured.
+- Above 300 captures the PDF is exported early to keep the file small, so a very long page produces several files.
+- Pages that keep loading more content at the bottom (social feeds) never stop by themselves: press **Stop & export PDF**.
+- Document viewers that draw their own pages without a real browser scrollbar cannot be auto-scrolled; the PDF then holds only the first screen.
+- Fixed headers or menus on the page appear again on every PDF page.
 
-```js
-const STEP_SECONDS = 3.5;
-const STEP_SCREEN = 0.8;    // mỗi ảnh chồng lên ảnh trước 20%, không sót dòng nào
-const PAUSE_SECONDS = 1;    // đủ lâu để Screen Log PDF chụp lúc trang đứng yên
-```
-
-Giữ `STEP_SECONDS + PAUSE_SECONDS` từ 4 giây trở lên và `PAUSE_SECONDS` từ 1 giây trở lên. Trong Screen Log PDF, để **Cách nhau tối thiểu** ở 2 giây và **Độ nhạy** ở mức Vừa.
-
-### Tài liệu nằm trong iframe
-Screen Log PDF chỉ theo dõi sự kiện cuộn của trang ngoài cùng. Nếu tài liệu nằm trong một iframe, nó không thấy Slow Scroll đang cuộn và chỉ còn chụp nhờ **Quét định kỳ** (5 giây một lần). Khi đó:
-- Bật **Quét định kỳ (video, canvas)**.
-- Giữ `STEP_SCREEN` không quá 0.8 để hai ảnh liên tiếp vẫn chồng lên nhau.
-
-### Lưu ý
-- Quá 300 ảnh thì Screen Log PDF tự xuất một file rồi ghi tiếp, nên trang rất dài sẽ ra nhiều file PDF.
-- Trang tải thêm nội dung khi cuộn tới cuối (mạng xã hội) thì Slow Scroll có thể không bao giờ tự dừng: hãy click để dừng.
+## Slow Scroll (separate extension)
+The [`slow-scroll/`](slow-scroll/) folder is an extension that only scrolls, without capturing, and stops when you click the mouse. Use it when you just want to read.
+Screen Log PDF has auto-scroll built in since 2.0, so you do not need both to save a PDF.

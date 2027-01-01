@@ -1,14 +1,14 @@
 {
   "manifest_version": 3,
   "name": "Slow Scroll",
-  "version": "1.1.0",
-  "description": "Tự cuộn trang chậm rãi, mỗi nhịp 3-4 giây, cho đến khi bạn click chuột.",
+  "version": "1.1.1",
+  "description": "Slowly auto-scrolls the page, 3-4 seconds per step, until your next mouse click.",
   "permissions": [
     "activeTab",
     "scripting"
   ],
   "action": {
-    "default_title": "Slow Scroll: bấm để bắt đầu / dừng (Alt+Shift+S)",
+    "default_title": "Slow Scroll: click to start / stop (Alt+Shift+S)",
     "default_icon": {
       "16": "icon16.png",
       "48": "icon48.png",
@@ -28,7 +28,7 @@
       "suggested_key": {
         "default": "Alt+Shift+S"
       },
-      "description": "Bắt đầu / dừng tự cuộn"
+      "description": "Start / stop auto-scroll"
     }
   },
   "host_permissions": [

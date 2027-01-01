@@ -1,18 +1,28 @@
 import { addFrame, countFrames, deleteUpTo } from './db.js';
 
-const DEFAULTS = { intervalMin: 5, scope: 'tab', sensitivity: 'medium', minGapSec: 2, quality: 80, poll: true };
-const SENS = { low: 40, medium: 4, high: 1 };   // số ô (trên lưới 64x64) phải đổi thì mới tính là "có thay đổi"
+const DEFAULTS = {
+  intervalMin: 5, scope: 'tab', sensitivity: 'medium', minGapSec: 2, quality: 80, poll: true,
+  autoScroll: true, stepSec: 3.5, stepPct: 50,
+};
+const PAUSE_MS = 300;                            // pause between two auto-scroll steps
+const SENS = { low: 40, medium: 4, high: 1 };   // cells (on the 64x64 grid) that must differ to count as a change
 const GRID = 64;
-const CELL_DELTA = 10;                           // chênh lệch độ sáng tối thiểu của một ô
-const MAX_FRAMES = 300;                          // quá số này thì xuất sớm để file không phình to
+const CELL_DELTA = 10;                           // minimum brightness difference for one cell
+const MAX_FRAMES = 300;                          // above this, export early so the file stays small
 
 // ---------- state & settings ----------
 const getSettings = async () => ({ ...DEFAULTS, ...(await chrome.storage.local.get('settings')).settings });
 const getState = async () => ({ recording: false, tabId: null, ...(await chrome.storage.local.get('state')).state });
 const setState = (state) => chrome.storage.local.set({ state });
 
-const contentCfg = (s) => ({ poll: s.poll, pollMs: Math.max(s.minGapSec * 1000, 5000) });
-const isTarget = (st, s, tabId) => st.recording && (s.scope === 'any' || st.tabId === tabId);
+const contentCfg = (s, st) => ({
+  poll: s.poll, pollMs: Math.max(s.minGapSec * 1000, 5000),
+  auto: s.autoScroll, stepMs: s.stepSec * 1000, stepFrac: s.stepPct / 100, pauseMs: PAUSE_MS,
+  viewArea: st.viewArea || 0,
+});
+// Auto-scroll always records exactly one tab.
+const anyTab = (s) => s.scope === 'any' && !s.autoScroll;
+const isTarget = (st, s, tabId) => st.recording && (anyTab(s) || st.tabId === tabId);
 
 async function updateBadge() {
   const st = await getState();
@@ -21,7 +31,7 @@ async function updateBadge() {
   await chrome.action.setBadgeText({ text: st.recording || count ? String(count) : '' });
 }
 
-// ---------- phát hiện thay đổi bằng so sánh ảnh ----------
+// ---------- change detection by image comparison ----------
 let sigCache = null;
 function signature(bmp) {
   const c = new OffscreenCanvas(GRID, GRID);
@@ -41,27 +51,28 @@ function diffCells(a, b) {
 const getSig = async () => sigCache ?? (sigCache = (await chrome.storage.session.get('sig')).sig ?? null);
 const setSig = (sig) => { sigCache = sig; return chrome.storage.session.set({ sig }); };
 
-// ---------- chụp ----------
-let busy = false, timer = null, lastAt = 0;
+// ---------- capture ----------
+let chain = Promise.resolve(), timer = null, lastAt = 0;
+// Captures run one after another, never overlapping.
+const queued = (fn) => (chain = chain.then(fn, fn));
 
 async function requestCapture(tabId) {
   if (timer) return;
   const s = await getSettings();
   const wait = Math.max(0, lastAt + s.minGapSec * 1000 - Date.now());
-  timer = setTimeout(() => { timer = null; capture(tabId); }, wait);
+  timer = setTimeout(() => { timer = null; queued(() => capture(tabId)); }, wait);
 }
 
+// Returns 'saved' (new frame stored), 'same' (no real difference), 'skipped' (could not capture) or 'off'.
 async function capture(tabId) {
-  if (busy) return;
-  busy = true;
   try {
     const [st, s] = await Promise.all([getState(), getSettings()]);
-    if (!isTarget(st, s, tabId)) return;
+    if (!isTarget(st, s, tabId)) return 'off';
     const tab = await chrome.tabs.get(tabId).catch(() => null);
-    if (!tab?.active) return;                               // chỉ chụp được tab đang hiển thị
-    if (s.scope === 'any') {
+    if (!tab?.active) return 'skipped';                     // only the visible tab can be captured
+    if (anyTab(s)) {
       const win = await chrome.windows.getLastFocused();
-      if (win.id !== tab.windowId) return;
+      if (win.id !== tab.windowId) return 'skipped';
     }
     const dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'jpeg', quality: s.quality });
     lastAt = Date.now();
@@ -72,19 +83,19 @@ async function capture(tabId) {
     bmp.close();
 
     const prev = await getSig();
-    if (prev && diffCells(prev, sig) < SENS[s.sensitivity]) return;   // không khác đáng kể -> bỏ qua
+    if (prev && diffCells(prev, sig) < SENS[s.sensitivity]) return 'same';   // not different enough -> skip
     await setSig(sig);
     await addFrame({ ts: Date.now(), url: tab.url || '', w, h, blob });
     await updateBadge();
     if (await countFrames() >= MAX_FRAMES) exportNow();
+    return 'saved';
   } catch (e) {
     console.warn('[ScreenLog] capture failed:', e);
-  } finally {
-    busy = false;
+    return 'skipped';
   }
 }
 
-// ---------- xuất PDF ----------
+// ---------- PDF export ----------
 let exporting = false;
 
 async function ensureOffscreen() {
@@ -93,7 +104,7 @@ async function ensureOffscreen() {
   await chrome.offscreen.createDocument({
     url: 'offscreen.html',
     reasons: ['BLOBS'],
-    justification: 'Ghép ảnh chụp thành PDF và tạo blob URL để tải xuống.',
+    justification: 'Build the PDF from the captures and create a blob URL for the download.',
   });
 }
 
@@ -125,7 +136,7 @@ async function exportNow() {
   }
 }
 
-// Chỉ xoá ảnh khỏi bộ nhớ tạm sau khi file PDF đã tải xong.
+// Frames are deleted from storage only after the PDF has finished downloading.
 chrome.downloads.onChanged.addListener(async (d) => {
   const done = d.state?.current;
   if (done !== 'complete' && done !== 'interrupted') return;
@@ -141,38 +152,56 @@ chrome.downloads.onChanged.addListener(async (d) => {
 
 chrome.alarms.onAlarm.addListener((a) => { if (a.name === 'export') exportNow(); });
 
-// ---------- bật / tắt ----------
-async function tellTab(tabId, on, s) {
+// ---------- start / stop ----------
+async function tellTab(tabId, on, s, st) {
   try {
-    await chrome.tabs.sendMessage(tabId, { type: 'rec', on, cfg: contentCfg(s) });
+    await chrome.tabs.sendMessage(tabId, { type: 'rec', on, cfg: contentCfg(s, st) });
   } catch {
-    // Tab mở từ trước khi cài extension: chèn content script (nó sẽ tự "hello").
-    if (on) await chrome.scripting.executeScript({ target: { tabId }, files: ['content.js'] }).catch(() => {});
+    // Tab was open before the extension was installed: inject the content script (it says "hello" itself).
+    if (on) {
+      await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, files: ['content.js'] })
+        .catch(() => {});
+    }
   }
+}
+
+// Is any frame in the tab still auto-scrolling?
+async function stillScrolling(tabId) {
+  try {
+    const res = await chrome.scripting.executeScript({
+      target: { tabId, allFrames: true },
+      func: () => window.__screenLogAuto === true,
+    });
+    return res.some((r) => r.result);
+  } catch { return false; }
 }
 
 async function start() {
   const s = await getSettings();
   const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
-  if (!tab) return { ok: false, error: 'Không tìm thấy tab đang mở.' };
-  await setState({ recording: true, tabId: tab.id, startedAt: Date.now() });
+  if (!tab) return { ok: false, error: 'No active tab found.' };
+  const st = { recording: true, tabId: tab.id, startedAt: Date.now(), viewArea: (tab.width || 0) * (tab.height || 0) };
+  await setState(st);
   sigCache = null;
   await chrome.storage.session.remove('sig');
-  await chrome.alarms.create('export', { periodInMinutes: Math.max(1, s.intervalMin) });
-  const tabs = s.scope === 'any' ? await chrome.tabs.query({}) : [tab];
-  await Promise.all(tabs.map((t) => tellTab(t.id, true, s)));
+  await chrome.alarms.clear('export');
+  // Auto-scroll: export once when scrolling ends, not on a timer.
+  if (!s.autoScroll) await chrome.alarms.create('export', { periodInMinutes: Math.max(1, s.intervalMin) });
+  const tabs = anyTab(s) ? await chrome.tabs.query({}) : [tab];
+  await Promise.all(tabs.map((t) => tellTab(t.id, true, s, st)));
   await updateBadge();
-  requestCapture(tab.id);
+  if (!s.autoScroll) requestCapture(tab.id);
   return { ok: true };
 }
 
 async function stop() {
-  const s = await getSettings();
+  const [s, st] = await Promise.all([getSettings(), getState()]);
+  if (!st.recording) return { ok: true, exported: { ok: false, empty: true } };
   await setState({ recording: false, tabId: null });
   await chrome.alarms.clear('export');
   const tabs = await chrome.tabs.query({});
-  await Promise.all(tabs.map((t) => tellTab(t.id, false, s)));
-  const res = await exportNow();           // xuất nốt phần còn lại
+  await Promise.all(tabs.map((t) => tellTab(t.id, false, s, st)));
+  const res = await exportNow();           // export whatever is left
   await updateBadge();
   return { ok: true, exported: res };
 }
@@ -180,8 +209,8 @@ async function stop() {
 chrome.tabs.onActivated.addListener(async ({ tabId }) => {
   const [st, s] = await Promise.all([getState(), getSettings()]);
   if (!isTarget(st, s, tabId)) return;
-  await tellTab(tabId, true, s);
-  requestCapture(tabId);
+  await tellTab(tabId, true, s, st);
+  if (!s.autoScroll) requestCapture(tabId);
 });
 
 chrome.tabs.onRemoved.addListener(async (tabId) => {
@@ -197,12 +226,20 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     switch (msg.type) {
       case 'hello': {
         const [st, s] = await Promise.all([getState(), getSettings()]);
-        return { on: isTarget(st, s, tabId), cfg: contentCfg(s) };
+        return { on: isTarget(st, s, tabId), cfg: contentCfg(s, st) };
       }
       case 'changed': {
         const [st, s] = await Promise.all([getState(), getSettings()]);
-        if (isTarget(st, s, tabId)) requestCapture(tabId);
+        if (isTarget(st, s, tabId) && !s.autoScroll) requestCapture(tabId);
         return { ok: true };
+      }
+      case 'step':                       // auto-scroll: capture now; the page scrolls on after the capture
+        return { status: await queued(() => capture(tabId)) };
+      case 'autoEnd': {                  // one frame is done; when all are done, export the PDF
+        const [st, s] = await Promise.all([getState(), getSettings()]);
+        if (!isTarget(st, s, tabId) || !s.autoScroll) return { ok: false };
+        if (await stillScrolling(tabId)) return { ok: true, waiting: true };
+        return stop();
       }
       case 'start': return start();
       case 'stop': return stop();
@@ -222,7 +259,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
 chrome.runtime.onInstalled.addListener(updateBadge);
 chrome.runtime.onStartup.addListener(async () => {
-  // Trình duyệt vừa mở lại: không tự ghi tiếp, nhưng ảnh chưa xuất vẫn còn và sẽ vào PDF kế tiếp.
+  // Browser restarted: do not resume recording, but unexported frames are kept for the next PDF.
   await setState({ recording: false, tabId: null });
   await chrome.alarms.clear('export');
   updateBadge();

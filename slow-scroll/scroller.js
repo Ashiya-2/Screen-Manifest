@@ -1,10 +1,10 @@
 (() => {
-  if (window.__slowScroll) return; // đã nạp rồi
+  if (window.__slowScroll) return; // already loaded
 
-  // ====== CHỈNH Ở ĐÂY ======
-  const STEP_SECONDS = 3.5;   // mỗi nhịp cuộn kéo dài bao nhiêu giây (3-4)
-  const STEP_SCREEN = 0.5;    // mỗi nhịp cuộn bao nhiêu phần chiều cao vùng đọc (0.5 = một nửa)
-  const PAUSE_SECONDS = 0.3;  // nghỉ giữa hai nhịp
+  // ====== ADJUST HERE ======
+  const STEP_SECONDS = 3.5;   // how many seconds one scroll step lasts (3-4)
+  const STEP_SCREEN = 0.5;    // fraction of the reading area's height per step (0.5 = half)
+  const PAUSE_SECONDS = 0.3;  // pause between two steps
   // =========================
 
   const state = { scrolling: false, armed: false, raf: 0, timer: 0, start, stop };
@@ -17,7 +17,7 @@
 
   const remaining = (el) => el.scrollHeight - el.clientHeight - el.scrollTop;
 
-  // Duyệt mọi phần tử, kể cả bên trong shadow DOM.
+  // Walk every element, including inside shadow DOM.
   function* allElements(root) {
     for (const el of root.querySelectorAll("*")) {
       yield el;
@@ -25,8 +25,8 @@
     }
   }
 
-  // Tìm vùng cuộn được lớn nhất đang hiện trên màn hình:
-  // có thể là cả trang, hoặc một khung đọc tài liệu nằm bên trong trang.
+  // Find the largest scrollable area on screen:
+  // the whole page, or a document reading pane inside it.
   function findTarget(exclude) {
     const vw = window.innerWidth, vh = window.innerHeight;
     let best = null, bestArea = 0;
@@ -46,7 +46,7 @@
       const h = Math.min(r.bottom, vh) - Math.max(r.top, 0);
       if (w <= 0 || h <= 0) continue;
       const area = w * h;
-      if (area < vw * vh * 0.25) continue; // bỏ qua các ô cuộn nhỏ (menu, ô bình luận...)
+      if (area < vw * vh * 0.25) continue; // skip small scroll boxes (menus, comment boxes...)
       if (area > bestArea) { best = el; bestArea = area; }
     }
     return best;
@@ -57,10 +57,10 @@
   function start() {
     if (state.armed) return;
     state.armed = true;
-    // Click chuột ở bất kỳ đâu -> dừng (click vẫn hoạt động bình thường).
+    // A mouse click anywhere -> stop (the click still works normally).
     window.addEventListener("mousedown", onClick, true);
 
-    // Bỏ qua các khung quá nhỏ (quảng cáo, nút bấm nhúng...).
+    // Skip frames that are too small (ads, embedded buttons...).
     if (window !== window.top && (window.innerWidth < 300 || window.innerHeight < 200)) return;
 
     const exhausted = new Set();
@@ -86,7 +86,7 @@
           return;
         }
         if (target.scrollTop - startTop < 1) {
-          // Vùng này đã hết: thử vùng cuộn được kế tiếp, không còn thì dừng.
+          // This area is done: try the next scrollable one, stop if there is none.
           exhausted.add(target);
           target = findTarget(exhausted);
           if (!target) {

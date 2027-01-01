@@ -1,4 +1,4 @@
-// Offscreen document: ghép PDF và tạo blob URL (service worker không tạo được blob URL).
+// Offscreen document: builds the PDF and creates the blob URL (a service worker cannot create blob URLs).
 import { allFrames } from './db.js';
 import { buildPdf } from './pdf.js';
 

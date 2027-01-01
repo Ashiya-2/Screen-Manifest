@@ -1,4 +1,4 @@
-// IndexedDB dùng chung cho service worker và offscreen document.
+// IndexedDB shared by the service worker and the offscreen document.
 const open = () => new Promise((res, rej) => {
   const r = indexedDB.open('screenlog', 1);
   r.onupgradeneeded = () => r.result.createObjectStore('frames', { keyPath: 'id', autoIncrement: true });

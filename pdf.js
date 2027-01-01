@@ -1,6 +1,6 @@
-// Trình ghi PDF tối giản: mỗi trang = 1 ảnh JPEG (nhúng nguyên bản, không nén lại)
-// + một dòng chú thích thời gian/URL ở trên cùng. Không dùng thư viện ngoài.
-const HEADER = 16;          // chiều cao dải chú thích (pt)
+// Minimal PDF writer: one page = one JPEG (embedded as is, not recompressed)
+// + a caption line with time/URL at the top. No external libraries.
+const HEADER = 16;          // caption strip height (pt)
 const PX_TO_PT = 0.75;      // 96 dpi -> 72 dpi
 
 const pdfText = (s) => String(s).replace(/[^\x20-\x7E]/g, '?').replace(/([\\()])/g, '\\$1');
